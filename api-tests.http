@@ -1,0 +1,20 @@
+### Status público
+GET http://localhost:3000/api/status
+
+### Healthcheck do sistema
+GET http://localhost:3000/_system/health
+
+### OpenAPI de um projeto demo
+GET http://localhost:3000/api/demo/_openapi.json
+
+### Exemplo: listar clientes demo
+GET http://localhost:3000/api/demo/clientes
+
+### Exemplo: criar cliente demo
+POST http://localhost:3000/api/demo/clientes
+Content-Type: application/json
+
+{
+  "nome": "Cliente Teste",
+  "telefone": "81999990000"
+}

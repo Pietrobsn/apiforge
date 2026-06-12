@@ -1,0 +1,36 @@
+{
+  "name": "api-factory-supabase",
+  "version": "3.2.0",
+  "description": "Criador de APIs multiusuário com painel, projetos, chaves, CRUDs e dados persistidos no Supabase/Postgres.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "check": "node --check server.js && node --check public/app.js && node --check qa-syntax-test.js",
+    "qa": "node qa-syntax-test.js",
+    "test": "node qa-syntax-test.js",
+    "doctor": "node qa-syntax-test.js"
+  },
+  "keywords": [
+    "api",
+    "supabase",
+    "postgres",
+    "mock",
+    "backend",
+    "multiuser",
+    "crud"
+  ],
+  "author": "Pietro + ChatGPT",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SEU-USUARIO/api-factory-supabase.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SEU-USUARIO/api-factory-supabase/issues"
+  },
+  "homepage": "https://github.com/SEU-USUARIO/api-factory-supabase#readme"
+}

@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API Factory Supabase</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <main id="authView" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="brand-row">
+        <div class="logo">AF</div>
+        <div>
+          <h1>API Factory</h1>
+          <p>Crie APIs para várias pessoas com dados salvos no Supabase.</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="loginTab" class="active" type="button">Entrar</button>
+        <button id="registerTab" type="button">Criar conta</button>
+      </div>
+
+      <form id="loginForm" class="form-grid">
+        <label>E-mail
+          <input name="email" type="email" value="admin@local.dev" autocomplete="email" required />
+        </label>
+        <label>Senha
+          <input name="password" type="password" value="123456" autocomplete="current-password" required />
+        </label>
+        <button class="primary full" type="submit">Entrar no painel</button>
+        <p class="muted small">Admin inicial: <b>admin@local.dev</b> / <b>123456</b>. Rode o SQL do Supabase antes de entrar.</p>
+      </form>
+
+      <form id="registerForm" class="form-grid hidden">
+        <label>Nome
+          <input name="name" placeholder="Seu nome" autocomplete="name" required />
+        </label>
+        <label>E-mail
+          <input name="email" type="email" placeholder="voce@email.com" autocomplete="email" required />
+        </label>
+        <label>Senha
+          <input name="password" type="password" placeholder="mínimo 6 caracteres" autocomplete="new-password" required />
+        </label>
+        <button class="primary full" type="submit">Criar conta grátis</button>
+      </form>
+    </section>
+  </main>
+
+  <main id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand-row compact">
+        <div class="logo">AF</div>
+        <div>
+          <strong>API Factory</strong>
+          <span>Supabase</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button data-tab="dashboard" class="active">Resumo</button>
+        <button data-tab="apis">APIs</button>
+        <button data-tab="tester">Testador</button>
+        <button data-tab="members">Equipe</button>
+        <button data-tab="docs">Docs / Exportar</button>
+        <button data-tab="audit">Histórico</button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button id="newProjectBtn" class="ghost full" type="button">+ Novo projeto</button>
+        <button id="logoutBtn" class="danger ghost full" type="button">Sair</button>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Painel</p>
+          <h2 id="pageTitle">Resumo</h2>
+        </div>
+        <div class="project-switcher">
+          <span>Projeto</span>
+          <select id="projectSelect"></select>
+        </div>
+      </header>
+
+      <section id="dashboardTab" class="tab active">
+        <div class="stats-grid">
+          <article class="stat-card"><span>Projetos</span><strong id="statProjects">0</strong></article>
+          <article class="stat-card"><span>APIs</span><strong id="statApis">0</strong></article>
+          <article class="stat-card"><span>CRUDs</span><strong id="statCrud">0</strong></article>
+          <article class="stat-card"><span>Fixas</span><strong id="statFixed">0</strong></article>
+        </div>
+
+        <article class="card setup-card">
+          <div class="card-head">
+            <div>
+              <h3>Status da instalação</h3>
+              <p class="muted">Confere se o .env, Supabase e tabelas estão funcionando.</p>
+            </div>
+            <button id="refreshHealthBtn" class="ghost" type="button">Atualizar</button>
+          </div>
+          <div id="healthBox" class="health-box">Verificando...</div>
+        </article>
+
+        <div class="two-cols">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h3>Projeto atual</h3>
+                <p id="projectDescription" class="muted">Selecione um projeto.</p>
+              </div>
+              <span id="projectRole" class="badge">role</span>
+            </div>
+            <div class="info-list">
+              <div><span>Slug</span><code id="projectSlug">-</code></div>
+              <div><span>Chave</span><code id="projectKeyPreview">-</code></div>
+              <div><span>Base da API</span><code id="projectBaseUrl">-</code></div>
+            </div>
+            <div class="button-row">
+              <button id="copyBaseBtn" type="button" class="ghost">Copiar base</button>
+              <button id="regenKeyBtn" type="button" class="warning">Gerar nova chave</button>
+            </div>
+            <div id="newKeyBox" class="secret-box hidden">
+              <span>Copie agora. Depois ela não aparece de novo:</span>
+              <code id="newKeyText"></code>
+              <button id="copyNewKeyBtn" type="button">Copiar chave</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3>Começo rápido</h3>
+            <p class="muted">Crie APIs separadas por projeto. Cada projeto tem sua chave, sua base e dados persistidos no Supabase/Postgres.</p>
+            <div class="quick-actions">
+              <button data-template="clientes" type="button">Criar /clientes</button>
+              <button data-template="produtos" type="button">Criar /produtos</button>
+              <button data-template="agendamentos" type="button">Criar /agendamentos</button>
+              <button data-template="ping" type="button">Criar /ping</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="apisTab" class="tab">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Criar API</h3>
+              <p class="muted">Escolha resposta fixa ou CRUD completo.</p>
+            </div>
+          </div>
+          <form id="apiForm" class="api-form">
+            <label>Nome
+              <input name="name" placeholder="Clientes" required />
+            </label>
+            <label>Rota
+              <input name="path" placeholder="/clientes" required />
+            </label>
+            <label class="wide">Descrição
+              <input name="description" placeholder="Ex: CRUD de clientes usado pelo painel de testes" />
+            </label>
+            <label>Tipo
+              <select name="type">
+                <option value="crud">CRUD completo</option>
+                <option value="fixed">Resposta fixa</option>
+              </select>
+            </label>
+            <label>Acesso
+              <select name="access">
+                <option value="apiKey">Protegida por chave</option>
+                <option value="public">Pública</option>
+              </select>
+            </label>
+            <label>Método fixo
+              <select name="method">
+                <option>GET</option>
+                <option>POST</option>
+                <option>PUT</option>
+                <option>PATCH</option>
+                <option>DELETE</option>
+                <option>ANY</option>
+              </select>
+            </label>
+            <label>Status
+              <input name="statusCode" type="number" value="200" min="100" max="599" />
+            </label>
+            <label class="wide">Resposta fixa JSON
+              <textarea name="fixedResponse" rows="5">{"ok":true,"mensagem":"Funcionando"}</textarea>
+            </label>
+            <label class="wide">Itens iniciais para CRUD JSON array
+              <textarea name="initialItems" rows="5">[]</textarea>
+            </label>
+            <button class="primary wide" type="submit">Criar API</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>APIs do projeto</h3>
+              <p class="muted">Copie endpoints, duplique, limpe dados ou exclua.</p>
+            </div>
+            <input id="apiSearch" class="search" placeholder="Buscar API..." />
+          </div>
+          <div id="apiList" class="api-list"></div>
+        </div>
+      </section>
+
+      <section id="testerTab" class="tab">
+        <div class="card">
+          <h3>Testar endpoint</h3>
+          <p class="muted">Use a chave do projeto quando a API for protegida.</p>
+          <form id="testerForm" class="tester-grid">
+            <label>Método
+              <select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select>
+            </label>
+            <label class="wide">URL
+              <input name="url" placeholder="/api/demo/clientes" required />
+            </label>
+            <label class="wide">API Key opcional
+              <input name="apiKey" placeholder="af_..." />
+            </label>
+            <label class="wide">Body JSON
+              <textarea name="body" rows="6">{"nome":"Teste"}</textarea>
+            </label>
+            <button class="primary" type="submit">Enviar teste</button>
+          </form>
+          <pre id="testerResult" class="result-box">Resultado aparece aqui.</pre>
+        </div>
+      </section>
+
+      <section id="membersTab" class="tab">
+        <div class="two-cols">
+          <article class="card">
+            <h3>Adicionar pessoa ao projeto</h3>
+            <p class="muted">A pessoa precisa criar conta primeiro. Depois você adiciona pelo e-mail.</p>
+            <form id="memberForm" class="form-grid">
+              <label>E-mail do usuário
+                <input name="email" type="email" placeholder="pessoa@email.com" required />
+              </label>
+              <label>Permissão
+                <select name="role">
+                  <option value="viewer">Viewer — só visualiza</option>
+                  <option value="editor">Editor — cria/edita APIs</option>
+                  <option value="admin">Admin — gerencia equipe/chave</option>
+                </select>
+              </label>
+              <button class="primary" type="submit">Adicionar / atualizar</button>
+            </form>
+          </article>
+          <article class="card">
+            <h3>Membros</h3>
+            <div id="membersList" class="member-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="docsTab" class="tab">
+        <div class="two-cols">
+          <article class="card">
+            <h3>Documentação automática</h3>
+            <p class="muted">Gerada com base nas APIs do projeto.</p>
+            <div class="button-row">
+              <button id="loadDocsBtn" type="button" class="primary">Gerar docs</button>
+              <button id="copyDocsBtn" type="button" class="ghost">Copiar docs</button>
+            </div>
+            <pre id="docsBox" class="docs-box">Clique em gerar docs.</pre>
+          </article>
+          <article class="card">
+            <h3>Exportar / importar</h3>
+            <p class="muted">Baixa projeto em JSON ou cola um export para restaurar/importar em outro projeto.</p>
+            <div class="button-row">
+              <button id="exportBtn" class="primary" type="button">Baixar JSON</button>
+              <button id="copyOpenApiBtn" class="ghost" type="button">Copiar OpenAPI URL</button>
+            </div>
+            <label class="mt">JSON para importar
+              <textarea id="importJson" rows="9" placeholder="Cole aqui o JSON exportado..."></textarea>
+            </label>
+            <label>Modo
+              <select id="importMode">
+                <option value="append">Adicionar sem apagar</option>
+                <option value="replace">Substituir tudo do projeto</option>
+              </select>
+            </label>
+            <button id="importBtn" class="warning" type="button">Importar JSON</button>
+          </article>
+        </div>
+      </section>
+
+      <section id="auditTab" class="tab">
+        <div class="card">
+          <h3>Histórico do projeto</h3>
+          <div id="auditList" class="audit-list"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="projectDialog">
+    <form id="projectForm" class="dialog-card">
+      <h3>Novo projeto</h3>
+      <label>Nome
+        <input name="name" placeholder="Barber Cloud" required />
+      </label>
+      <label>Slug
+        <input name="slug" placeholder="barber-cloud" />
+      </label>
+      <label>Descrição
+        <textarea name="description" rows="3" placeholder="APIs para testar o painel"></textarea>
+      </label>
+      <div class="button-row right">
+        <button type="button" class="ghost" onclick="document.getElementById('projectDialog').close()">Cancelar</button>
+        <button type="submit" class="primary">Criar</button>
+      </div>
+    </form>
+  </dialog>
+
+
+  <dialog id="apiEditDialog">
+    <form id="apiEditForm" class="dialog-card">
+      <h3>Editar API</h3>
+      <input type="hidden" name="id" />
+      <label>Nome
+        <input name="name" required />
+      </label>
+      <label>Rota
+        <input name="path" required />
+      </label>
+      <label>Descrição
+        <textarea name="description" rows="3" placeholder="Para que essa API serve"></textarea>
+      </label>
+      <div class="mini-grid">
+        <label>Tipo
+          <select name="type">
+            <option value="crud">CRUD completo</option>
+            <option value="fixed">Resposta fixa</option>
+          </select>
+        </label>
+        <label>Acesso
+          <select name="access">
+            <option value="apiKey">Protegida por chave</option>
+            <option value="public">Pública</option>
+          </select>
+        </label>
+        <label>Método fixo
+          <select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>ANY</option></select>
+        </label>
+        <label>Status
+          <input name="statusCode" type="number" min="100" max="599" />
+        </label>
+      </div>
+      <label>Resposta fixa JSON
+        <textarea name="fixedResponse" rows="6"></textarea>
+      </label>
+      <label>Schema / exemplo JSON
+        <textarea name="schemaJson" rows="5" placeholder='{"nome":"string","ativo":"boolean"}'></textarea>
+      </label>
+      <div class="button-row right">
+        <button type="button" class="ghost" onclick="document.getElementById('apiEditDialog').close()">Cancelar</button>
+        <button type="submit" class="primary">Salvar alterações</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
