@@ -275,6 +275,123 @@ async function logAudit(projectId, userId, action, details = '') {
   }
 }
 function endpointUrl(project, api) { return `/api/${project.slug}${api.path}`; }
+
+function exportPayload(project, projectClient, apis, rows) {
+  const apiById = Object.fromEntries(apis.map((api) => [api.id, api]));
+  return {
+    ok: true,
+    version: 2,
+    exportedAt: nowIso(),
+    project: projectClient,
+    apis: apis.map(apiForClient),
+    data: rows.map((row) => ({
+      id: row.id,
+      apiId: row.api_id,
+      apiPath: apiById[row.api_id]?.path || null,
+      itemId: row.item_id,
+      data: row.data,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }))
+  };
+}
+
+function flattenObject(value, prefix = '', out = {}) {
+  if (Array.isArray(value)) {
+    out[prefix || 'value'] = JSON.stringify(value);
+    return out;
+  }
+  if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      const next = prefix ? `${prefix}.${key}` : key;
+      flattenObject(child, next, out);
+    }
+    return out;
+  }
+  out[prefix || 'value'] = value ?? '';
+  return out;
+}
+
+function csvCell(value) {
+  const text = value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function exportCsv(project, apis, rows) {
+  const apiById = Object.fromEntries(apis.map((api) => [api.id, api]));
+  const records = rows.map((row) => {
+    const api = apiById[row.api_id] || {};
+    return {
+      apiPath: api.path || '',
+      apiName: api.name || '',
+      itemId: row.item_id,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      values: flattenObject(row.data || {})
+    };
+  });
+  const dataKeys = [...new Set(records.flatMap((record) => Object.keys(record.values)))].sort();
+  const dataColumns = dataKeys.map((key) => `data.${key}`);
+  const columns = ['projectSlug', 'projectName', 'apiPath', 'apiName', 'itemId', 'createdAt', 'updatedAt', ...dataColumns];
+  const lines = [
+    columns.map(csvCell).join(';'),
+    ...records.map((record) => columns.map((column) => {
+      const base = {
+        projectSlug: project.slug,
+        projectName: project.name,
+        apiPath: record.apiPath,
+        apiName: record.apiName,
+        itemId: record.itemId,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt
+      };
+      const value = column.startsWith('data.') ? record.values[column.slice(5)] : base[column];
+      return csvCell(value ?? '');
+    }).join(';'))
+  ];
+  return `\uFEFF${lines.join('\r\n')}`;
+}
+
+function exportTxt(project, apis, rows) {
+  const apiById = Object.fromEntries(apis.map((api) => [api.id, api]));
+  const rowsByApi = rows.reduce((acc, row) => {
+    (acc[row.api_id] ||= []).push(row);
+    return acc;
+  }, {});
+  const lines = [];
+  lines.push('API Factory - Extracao de dados');
+  lines.push(`Projeto: ${project.name} (${project.slug})`);
+  lines.push(`Exportado em: ${nowIso()}`);
+  lines.push('');
+  for (const api of apis) {
+    const apiRows = rowsByApi[api.id] || [];
+    lines.push(`API: ${api.name}`);
+    lines.push(`Rota: /api/${project.slug}${api.path}`);
+    lines.push(`Tipo: ${api.type}`);
+    lines.push(`Registros: ${apiRows.length}`);
+    if (api.type === 'fixed') {
+      lines.push('Resposta fixa:');
+      lines.push(JSON.stringify(api.fixed_response || {}, null, 2));
+    }
+    for (const row of apiRows) {
+      lines.push('');
+      lines.push(`- Item: ${row.item_id}`);
+      lines.push(`  Criado: ${row.created_at}`);
+      lines.push(`  Atualizado: ${row.updated_at}`);
+      lines.push(JSON.stringify(row.data || {}, null, 2));
+    }
+    lines.push('');
+    lines.push('---');
+    lines.push('');
+  }
+  const orphanRows = rows.filter((row) => !apiById[row.api_id]);
+  if (orphanRows.length) {
+    lines.push('Registros sem API encontrada:');
+    for (const row of orphanRows) lines.push(JSON.stringify(row, null, 2));
+  }
+  return lines.join('\n');
+}
+
 function markdownDocs(project, apis) {
   const lines = [];
   lines.push(`# ${project.name}`);
@@ -474,7 +591,7 @@ async function systemHealth() {
   }
   for (const table of requiredTables) {
     try {
-      await sb(table, { query: { select: 'id', limit: 1 } });
+      await sb(table, { query: { select: '*', limit: 1 } });
       health.tables[table] = 'ok';
     } catch (err) {
       health.tables[table] = err.message;
@@ -666,9 +783,27 @@ async function appRoutes(req, res, pathname, url) {
     }
 
     if (action === 'export' && req.method === 'GET') {
-      const apis = await sb('af_apis', { query: { project_id: `eq.${project.id}`, select: '*' } });
-      const rows = await sb('af_collection_items', { query: { project_id: `eq.${project.id}`, select: '*' } });
-      return json(res, 200, { ok: true, version: 2, exportedAt: nowIso(), project: await projectForClient(project, user), apis: apis.map(apiForClient), data: rows.map((row) => ({ id: row.id, apiId: row.api_id, apiPath: apis.find((a) => a.id === row.api_id)?.path || null, itemId: row.item_id, data: row.data, createdAt: row.created_at, updatedAt: row.updated_at })) });
+      const format = String(url.searchParams.get('format') || 'json').toLowerCase();
+      const apis = await sb('af_apis', { query: { project_id: `eq.${project.id}`, order: 'created_at.asc', select: '*' } });
+      const rows = await sb('af_collection_items', { query: { project_id: `eq.${project.id}`, order: 'created_at.asc', select: '*' } });
+      const filenameBase = `${project.slug}-dados`;
+      if (format === 'txt') {
+        return send(res, 200, exportTxt(project, apis, rows), {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Disposition': `attachment; filename="${filenameBase}.txt"`
+        });
+      }
+      if (format === 'csv' || format === 'excel') {
+        return send(res, 200, exportCsv(project, apis, rows), {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Disposition': `attachment; filename="${filenameBase}.csv"`
+        });
+      }
+      return json(res, 200, exportPayload(project, await projectForClient(project, user), apis, rows), {
+        'Content-Disposition': `attachment; filename="${filenameBase}.json"`
+      });
     }
 
 

@@ -94,7 +94,9 @@ function bindEvents() {
   $('#memberForm').addEventListener('submit', onAddMember);
   $('#loadDocsBtn').addEventListener('click', loadDocs);
   $('#copyDocsBtn').addEventListener('click', () => copyText(state.docs || $('#docsBox').textContent));
-  $('#exportBtn').addEventListener('click', exportProject);
+  $('#exportCsvBtn').addEventListener('click', () => exportProject('csv'));
+  $('#exportJsonBtn').addEventListener('click', () => exportProject('json'));
+  $('#exportTxtBtn').addEventListener('click', () => exportProject('txt'));
   $('#importBtn').addEventListener('click', importProject);
   $('#copyOpenApiBtn').addEventListener('click', () => { const p = currentProject(); if (p) copyText(`${location.origin}/api/${p.slug}/_openapi.json`); });
   $('#refreshHealthBtn').addEventListener('click', loadHealth);
@@ -513,12 +515,17 @@ async function loadDocs() {
   } catch (err) { toast(err.message, 'error'); }
 }
 
-async function exportProject() {
+async function exportProject(format = 'json') {
   const project = currentProject();
   if (!project) return;
   try {
-    const data = await apiFetch(`/_app/projects/${project.id}/export`);
-    downloadText(`${project.slug}-export.json`, JSON.stringify(data, null, 2));
+    const res = await fetch(`/_app/projects/${project.id}/export?format=${encodeURIComponent(format)}`);
+    if (!res.ok) throw new Error(await res.text());
+    const text = await res.text();
+    const ext = format === 'csv' ? 'csv' : format;
+    const type = format === 'csv' ? 'text/csv;charset=utf-8' : (format === 'txt' ? 'text/plain;charset=utf-8' : 'application/json;charset=utf-8');
+    downloadText(`${project.slug}-dados.${ext}`, text, type);
+    toast(`Export ${ext.toUpperCase()} baixado.`);
   } catch (err) { toast(err.message, 'error'); }
 }
 
@@ -567,8 +574,8 @@ function switchTab(tab) {
   if (tab === 'audit') loadAudit();
 }
 
-function downloadText(filename, text) {
-  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+function downloadText(filename, text, type = 'application/json;charset=utf-8') {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

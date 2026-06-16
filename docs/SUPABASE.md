@@ -24,9 +24,20 @@ No Supabase, pegue:
 Coloque no `.env` local:
 
 ```env
-SUPABASE_URL=https://SEU-PROJETO.supabase.co
+SUPABASE_URL=https://lsrdtgkmhydcstsvsrzr.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=SUA_SERVICE_ROLE_KEY
 ```
+
+Se voce veio de um projeto com config no navegador parecida com:
+
+```js
+window.PIZZARIA_SUPABASE = {
+  url: "https://lsrdtgkmhydcstsvsrzr.supabase.co",
+  anonKey: "sb_publishable_...",
+};
+```
+
+use somente a `url` neste projeto. A `anonKey` e segura para frontend, mas este app acessa o banco pelo backend Node e precisa da chave `service_role` no `.env`.
 
 ## 4. Importante
 
